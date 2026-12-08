@@ -1,0 +1,114 @@
+================================================================================
+BUILD LOG - n3il_pkg (line 4, no-three-in-line)
+All numbers below were produced on the verifying machine and are reproducible.
+================================================================================
+
+Toolchain : leanprover/lean4:v4.36.0
+Command   : lake build
+Result    : exit 0, 4 jobs
+Sources   : NoThreeInLineCert.lean, 23,820 bytes, UTF-8 without BOM, 564 lines, 60 declarations
+
+--------------------------------------------------------------------------------
+1. How the artifact got to green
+--------------------------------------------------------------------------------
+v1 as delivered : 22 error lines, 4 families
+  - omega could not prove the goal                L49, 56, 57, 61
+  - failed to synthesize Decidable (LexLt/CrossPos) L250, 255, 258, 265, 273, 291, 344
+  - Unknown identifier `u`                        L297, 299, 300, 301, 303, 304, 310, 312
+  - And.intro arity / missing eliminator          L353
+v2 as delivered : 1 error line
+v3 as delivered : 1 error line, 60 declarations, 20 "#print axioms" lines supplied by the author
+
+  error: NoThreeInLineCert.lean:383:14: Insufficient number of fields for `And.intro`
+         constructor: has 2 explicit fields, but only 1 was provided
+    | [_], _ => <fun _ h => nomatch h, trivial>
+
+Controlled experiment on a scratch copy (artifact untouched):
+    as delivered                        -> exit 1
+    lambda wrapped in parentheses       -> exit 0, "Build completed successfully"
+Diagnosis: parser-level. `nomatch` consumed the comma as an alternative separator, so the
+anonymous constructor received one field instead of two. Not a mathematical defect.
+
+The author then explicitly authorized applying that single edit rather than re-sending a v4:
+    - | [_], _ => ⟨fun _ h => nomatch h, trivial⟩
+    + | [_], _ => ⟨(fun _ h => nomatch h), trivial⟩      [the pair of parentheses, nothing else]
+This is the ONLY change made to the author's proof text.
+
+--------------------------------------------------------------------------------
+2. Axiom audit (live kernel probe, not a grep)
+--------------------------------------------------------------------------------
+Audited declarations: 34 theorems/lemmas (plus defs/structures/inductives = 60 total)
+
+  zero axioms                 9
+  propext only                4
+  propext + Quot.sound       21
+  Classical.choice            0     -> 34/34 choice-free
+  sorryAx / native_decide     0
+
+Zero-axiom list:
+  bool_and_left, bool_and_right, checkAllPivots_cons, checkNoThreeInLine_intro,
+  memSlopeTree_sound, of_crossPosBool, of_lexLtBool, of_ptEqBool, witness4_check
+
+Method note: private lemmas are reported by the kernel under mangled names
+  _private.NoThreeInLineCert.0.NoThreeInLineCert.<name>
+and are not reachable from outside the module. The full audit therefore inserts the
+"#print axioms" block inside a scratch COPY of the package. The shipped sources are
+never modified to obtain the audit.
+
+Correction of record: the author predicted the audit would come out "all [] or [propext]".
+Measured, 21 of 34 also carry Quot.sound, introduced by omega's internal arithmetic lemmas.
+The published wording must use the measured partition 9 / 4 / 21 / 0.
+
+--------------------------------------------------------------------------------
+3. Kernel-side cost of the flagship theorem
+--------------------------------------------------------------------------------
+witness4_check : checkNoThreeInLine 4 witness4_pts witness4_trees = true := by decide
+  - uses `decide` (kernel-reducible), NOT native_decide
+  - audit: [] (zero axioms)
+
+Scaling probe (scratch package importing this one; witness emitted by python/n3il_cert.py):
+  n    points   SlopeTree nodes   total lake build
+  8      16           120             11.69 s
+  12     24           276             12.79 s
+  (artifact-only baseline on the same machine: ~10.9 s, so the decide cost itself is still
+   small at these sizes; n = 16..36 in progress)
+Node count is exactly m(m-1)/2 for m = 2n points, hence the projection
+  n = 75 -> 11,175 nodes (~1.17 MB of Lean term)
+  n = 80 -> 12,720 nodes (~1.33 MB of Lean term)
+
+--------------------------------------------------------------------------------
+4. Search-side measurements (candidates only, never results)
+--------------------------------------------------------------------------------
+Independent verifier: python/n3il_check.py (pure integer cross products, no numpy/sympy/SAT).
+Differential test: n = 3..10, 16 instances, 16/16 agreement
+  - k = 2n  : SAT, and every model accepted by the independent checker
+  - k = 2n+1: UNSAT, which is the pigeonhole theorem - a free correctness sentinel
+
+rot4 encoding (the author's spec): python/n3il_rot4.py (CP-SAT), python/n3il_rot4_sat.py (CaDiCaL)
+  CP-SAT, 18 workers, default settings:
+      n=28 4.4s   n=32 20.7s   n=36 236.4s   n=40 812.6s   (all OPTIMAL, checker + rot4 verified)
+  EXPERIMENT A (author's instruction: linearization_level = 0, because x_ij = 2/n is a trivial
+  LP-feasible point for every line constraint, so the relaxation gives no bound but pays presolve):
+      n=36  102.9 s   -> 2.30x faster than the 236.4 s baseline
+      n=40   77.6 s   -> 10.47x faster than the 812.6 s baseline   (OPTIMAL, 80 points, verified)
+  CaDiCaL (seqcounter / totalizer), 18/18 agreement with CP-SAT at n = 4..28 x 2 encodings:
+      n=28 21.5s   n=32 209.1s   n=36 329.2s   n=40 exceeded 1800 s and was killed (UNKNOWN,
+      which is NOT evidence of unsatisfiability)
+
+Landscape measurement (greedy best-improvement, author's moves + energy):
+  n=36 plateaus at E = 28 / 32 / 16 (5, 6, 9 steps); n=40 at E = 44 / 32 / 36 (3, 5, 5 steps)
+  At the n=40 minimum: neighbourhood = 1,440 moves (20 flips + 1,420 2-orbit switches),
+  strictly-improving moves = 0, best neighbour energy = current => genuine local minimum,
+  verified rather than assumed.
+  Energy gap outside the minima: n=36 E=16 has ZERO equal-energy exits, neighbours start at 20;
+  n=40 E=44 has 6 ties, neighbours start at 48.
+  Every recorded energy value (20 of them) is a multiple of 4, which is exactly the author's
+  proved prediction; in her normalized unit E_orb = E/4 the plateaus are 4..11 orbit violations.
+
+--------------------------------------------------------------------------------
+5. Honest status statement
+--------------------------------------------------------------------------------
+Established by the kernel : exists_noThreeInLine_4_8 (n = 4; a machinery test, not a new result)
+Candidate, verified twice in Python but NOT yet in the kernel : n = 32, 36, 40 rot4 configurations
+Open targets from the live primary source                    : n = 75, n = 77, n >= 79
+================================================================================
