@@ -1,0 +1,7 @@
+name = "n3il_pkg"
+version = "0.1.0"
+defaultTargets = ["NoThreeInLineCert"]
+
+[[lean_lib]]
+name = "NoThreeInLineCert"
+globs = ["NoThreeInLineCert"]
