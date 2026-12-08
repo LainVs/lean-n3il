@@ -7,7 +7,8 @@ structure Point where
 
 /-- Standard collinearity predicate on grid points using exact `Int` cross product. -/
 def Collinear (p q r : Point) : Prop :=
-  ((q.x : Int) - p.x) * ((r.y : Int) - p.y) = ((q.y : Int) - p.y) * ((r.x : Int) - p.x)
+  ((q.x : Int) - (p.x : Int)) * ((r.y : Int) - (p.y : Int)) =
+  ((q.y : Int) - (p.y : Int)) * ((r.x : Int) - (p.x : Int))
 
 /-- All points lie in the `n × n` grid `{0, ..., n - 1}^2`. -/
 def InGrid (n : Nat) (pts : List Point) : Prop :=
@@ -29,7 +30,8 @@ def LexLt (p q : Point) : Prop :=
 
 /-- Exact signed cross product `(q - p) × (r - p)`. -/
 def crossInt (p q r : Point) : Int :=
-  ((q.x : Int) - p.x) * ((r.y : Int) - p.y) - ((q.y : Int) - p.y) * ((r.x : Int) - p.x)
+  ((q.x : Int) - (p.x : Int)) * ((r.y : Int) - (p.y : Int)) -
+  ((q.y : Int) - (p.y : Int)) * ((r.x : Int) - (p.x : Int))
 
 /-- Strict radial order around `p`: `(q - p) × (r - p) > 0`. -/
 def CrossPos (p q r : Point) : Prop :=
@@ -41,26 +43,30 @@ private theorem bool_and_left {a b : Bool} (h : (a && b) = true) : a = true := b
 private theorem bool_and_right {a b : Bool} (h : (a && b) = true) : b = true := by
   cases a <;> cases b <;> first | rfl | cases h
 
-private theorem int_mul_nonneg {a b : Int} (ha : 0 ≤ a) (hb : 0 ≤ b) : 0 ≤ a * b := by
-  match a, b with
-  | Int.ofNat m, Int.ofNat n =>
-    have heq : Int.ofNat m * Int.ofNat n = Int.ofNat (m * n) := rfl
-    rw [heq]
+private theorem int_mul_nonneg_nat (m : Nat) {b : Int} (hb : 0 ≤ b) :
+    0 ≤ (m : Int) * b := by
+  induction m with
+  | zero =>
+    change (0 : Int) ≤ (0 : Int) * b
+    rw [Int.zero_mul]
     omega
-  | Int.ofNat _, Int.negSucc _ => omega
-  | Int.negSucc _, _ => omega
+  | succ m ih =>
+    have hsucc : ((m + 1 : Nat) : Int) = (m : Int) + 1 := by omega
+    rw [hsucc, Int.add_mul, Int.one_mul]
+    omega
+
+private theorem int_mul_nonneg {a b : Int} (ha : 0 ≤ a) (hb : 0 ≤ b) : 0 ≤ a * b := by
+  cases a with
+  | ofNat m =>
+    change 0 ≤ (m : Int) * b
+    exact int_mul_nonneg_nat m hb
+  | negSucc _ => omega
 
 private theorem int_mul_pos {a b : Int} (ha : 0 < a) (hb : 0 < b) : 0 < a * b := by
-  match a, b with
-  | Int.ofNat m, Int.ofNat n =>
-    have hm : 0 < m := by omega
-    have hn : 0 < n := by omega
-    have hmn : 0 < m * n := Nat.mul_pos hm hn
-    have heq : Int.ofNat m * Int.ofNat n = Int.ofNat (m * n) := rfl
-    rw [heq]
-    omega
-  | Int.ofNat _, Int.negSucc _ => omega
-  | Int.negSucc _, _ => omega
+  have ha1 : 0 ≤ a - 1 := by omega
+  have hmul : 0 ≤ (a - 1) * b := int_mul_nonneg ha1 (by omega)
+  rw [Int.sub_mul, Int.one_mul] at hmul
+  omega
 
 private theorem int_pos_of_mul_pos_right {a b : Int} (ha : 0 < a) (hab : 0 < a * b) : 0 < b :=
   if hb : 0 < b then hb
@@ -83,7 +89,8 @@ theorem lexLt_ne {p q : Point} (h : LexLt p q) : p ≠ q := by
   rcases h with hx | ⟨_, hy⟩ <;> omega
 
 private theorem lexLt_to_int {p q : Point} (h : LexLt p q) :
-    0 < (q.x : Int) - p.x ∨ ((q.x : Int) - p.x = 0 ∧ 0 < (q.y : Int) - p.y) := by
+    0 < (q.x : Int) - (p.x : Int) ∨
+    ((q.x : Int) - (p.x : Int) = 0 ∧ 0 < (q.y : Int) - (p.y : Int)) := by
   rcases h with hx | ⟨hx, hy⟩
   · exact Or.inl (by omega)
   · exact Or.inr ⟨by omega, by omega⟩
@@ -146,7 +153,7 @@ theorem not_collinear_of_crossPos {p q r : Point} (h : CrossPos p q r) :
 
 theorem collinear_swap_23 {p q r : Point} (h : Collinear p q r) : Collinear p r q := by
   unfold Collinear at *
-  rw [Int.mul_comm ((r.x : Int) - p.x), Int.mul_comm ((r.y : Int) - p.y)]
+  rw [Int.mul_comm ((r.x : Int) - (p.x : Int)), Int.mul_comm ((r.y : Int) - (p.y : Int))]
   exact h.symm
 
 private theorem int_collinear_swap_12 {px py qx qy rx ry : Int}
@@ -178,6 +185,21 @@ def lexLtBool (p q : Point) : Bool :=
 
 def crossPosBool (p q r : Point) : Bool :=
   decide (0 < crossInt p q r)
+
+private theorem of_ptEqBool {p q : Point} (h : ptEqBool p q = true) : p = q := by
+  unfold ptEqBool at h
+  exact of_decide_eq_true h
+
+private theorem of_lexLtBool {p q : Point} (h : lexLtBool p q = true) : LexLt p q := by
+  unfold lexLtBool at h
+  unfold LexLt
+  exact of_decide_eq_true h
+
+private theorem of_crossPosBool {p q r : Point} (h : crossPosBool p q r = true) :
+    CrossPos p q r := by
+  unfold crossPosBool at h
+  unfold CrossPos
+  exact of_decide_eq_true h
 
 def optCrossLo (p : Point) (lo : Option Point) (u : Point) : Bool :=
   match lo with
@@ -225,7 +247,7 @@ theorem memSlopeTree_sound (p q : Point) : ∀ t : SlopeTree,
       · rw [h2] at h
         dsimp only at h
         exact Or.inr (Or.inl (memSlopeTree_sound p q l h))
-    · exact Or.inl (of_decide_eq_true h1)
+    · exact Or.inl (of_ptEqBool h1)
 
 theorem checkSlopeTree_bounds (p : Point) :
     ∀ (lo hi : Option Point) (t : SlopeTree),
@@ -247,22 +269,26 @@ theorem checkSlopeTree_bounds (p : Point) :
     have h2 := bool_and_left h3
     have hlo := bool_and_right h2
     have hlex := bool_and_left h2
-    have hlex_u : LexLt p u := of_decide_eq_true hlex
-    rcases hq with rfl | hql | hqr
-    · refine ⟨hlex_u, ?_, ?_⟩
+    have hlex_u : LexLt p u := of_lexLtBool hlex
+    rcases hq with hqu_eq | hql | hqr
+    · rw [hqu_eq]
+      refine ⟨hlex_u, ?_, ?_⟩
       · intro a ha
         subst ha
-        exact of_decide_eq_true hlo
+        dsimp only [optCrossLo] at hlo
+        exact of_crossPosBool hlo
       · intro b hb
         subst hb
-        exact of_decide_eq_true hhi
+        dsimp only [optCrossHi] at hhi
+        exact of_crossPosBool hhi
     · have hhi_l : ∀ b, some u = some b → LexLt p b := fun b hb => by cases hb; exact hlex_u
       have ⟨hql_lex, hql_lo, hql_u⟩ := checkSlopeTree_bounds p lo (some u) l hlo_lex hhi_l hl q hql
       refine ⟨hql_lex, hql_lo, ?_⟩
       intro b hb
       have hub : CrossPos p u b := by
         subst hb
-        exact of_decide_eq_true hhi
+        dsimp only [optCrossHi] at hhi
+        exact of_crossPosBool hhi
       exact crossPos_trans hql_lex hlex_u (hhi_lex b hb) (hql_u u rfl) hub
     · have hlo_r : ∀ a, some u = some a → LexLt p a := fun a ha => by cases ha; exact hlex_u
       have ⟨hqr_lex, hqr_u, hqr_hi⟩ := checkSlopeTree_bounds p (some u) hi r hlo_r hhi_lex hr q hqr
@@ -270,7 +296,8 @@ theorem checkSlopeTree_bounds (p : Point) :
       intro a ha
       have hau : CrossPos p a u := by
         subst ha
-        exact of_decide_eq_true hlo
+        dsimp only [optCrossLo] at hlo
+        exact of_crossPosBool hlo
       exact crossPos_trans (hlo_lex a ha) hlex_u hqr_lex hau (hqr_u u rfl)
 
 theorem checkSlopeTree_noCollinear (p : Point) :
@@ -288,26 +315,29 @@ theorem checkSlopeTree_noCollinear (p : Point) :
     have h3 := bool_and_left h4
     have h2 := bool_and_left h3
     have hlex := bool_and_left h2
-    have hlex_u : LexLt p u := of_decide_eq_true hlex
+    have hlex_u : LexLt p u := of_lexLtBool hlex
     have hhi_l : ∀ b, some u = some b → LexLt p b := fun b hb => by cases hb; exact hlex_u
     have hlo_r : ∀ a, some u = some a → LexLt p a := fun a ha => by cases ha; exact hlex_u
-    rcases hq with rfl | hql | hqr
-    · rcases hw with rfl | hwl | hwr
-      · exact absurd rfl hne
+    rcases hq with hqu_eq | hql | hqr
+    · rw [hqu_eq] at hne ⊢
+      rcases hw with hwu_eq | hwl | hwr
+      · exact absurd hwu_eq.symm hne
       · have ⟨_, _, hwu⟩ := checkSlopeTree_bounds p lo (some u) l hlo_lex hhi_l hl w hwl
         intro hcol
         exact not_collinear_of_crossPos (hwu u rfl) (collinear_swap_23 hcol)
       · have ⟨_, huw, _⟩ := checkSlopeTree_bounds p (some u) hi r hlo_r hhi_lex hr w hwr
         exact not_collinear_of_crossPos (huw u rfl)
-    · rcases hw with rfl | hwl | hwr
-      · have ⟨_, _, hqu⟩ := checkSlopeTree_bounds p lo (some u) l hlo_lex hhi_l hl q hql
+    · rcases hw with hwu_eq | hwl | hwr
+      · rw [hwu_eq]
+        have ⟨_, _, hqu⟩ := checkSlopeTree_bounds p lo (some u) l hlo_lex hhi_l hl q hql
         exact not_collinear_of_crossPos (hqu u rfl)
       · exact checkSlopeTree_noCollinear p lo (some u) l hlo_lex hhi_l hl q w hql hwl hne
       · have ⟨hql_lex, _, hqu⟩ := checkSlopeTree_bounds p lo (some u) l hlo_lex hhi_l hl q hql
         have ⟨hwr_lex, huw, _⟩ := checkSlopeTree_bounds p (some u) hi r hlo_r hhi_lex hr w hwr
         exact not_collinear_of_crossPos (crossPos_trans hql_lex hlex_u hwr_lex (hqu u rfl) (huw u rfl))
-    · rcases hw with rfl | hwl | hwr
-      · have ⟨_, huq, _⟩ := checkSlopeTree_bounds p (some u) hi r hlo_r hhi_lex hr q hqr
+    · rcases hw with hwu_eq | hwl | hwr
+      · rw [hwu_eq]
+        have ⟨_, huq, _⟩ := checkSlopeTree_bounds p (some u) hi r hlo_r hhi_lex hr q hqr
         intro hcol
         exact not_collinear_of_crossPos (huq u rfl) (collinear_swap_23 hcol)
       · have ⟨hqr_lex, huq, _⟩ := checkSlopeTree_bounds p (some u) hi r hlo_r hhi_lex hr q hqr
@@ -341,7 +371,7 @@ theorem checkLexSorted_mem_lt : ∀ (p : Point) (ps : List Point),
   | _, [], _, _, hq => by cases hq
   | p, r :: rest, h, q, hq => by
     dsimp only [checkLexSorted] at h
-    have hpr : LexLt p r := of_decide_eq_true (bool_and_left h)
+    have hpr : LexLt p r := of_lexLtBool (bool_and_left h)
     have hrest : checkLexSorted (r :: rest) = true := bool_and_right h
     rcases List.mem_cons.mp hq with rfl | hq'
     · exact hpr
@@ -350,7 +380,7 @@ theorem checkLexSorted_mem_lt : ∀ (p : Point) (ps : List Point),
 theorem checkLexSorted_distinct : ∀ pts : List Point,
     checkLexSorted pts = true → PairwiseDistinct pts
   | [], _ => trivial
-  | [_], _ => ⟨fun _ h => by cases h, trivial⟩
+  | [_], _ => ⟨fun _ h => nomatch h, trivial⟩
   | p :: q :: rest, h => by
     have hlt := checkLexSorted_mem_lt p (q :: rest) h
     dsimp only [checkLexSorted] at h
@@ -440,6 +470,16 @@ def checkAllPivots : List Point → List SlopeTree → Bool
     checkAllPivots (q :: rest) ts
   | _ :: _ :: _, [] => false
 
+theorem checkAllPivots_cons {p q : Point} {rest : List Point}
+    {t : SlopeTree} {ts : List SlopeTree}
+    (ht : checkSlopeTree p none none t = true)
+    (hm : checkMemList p t (q :: rest) = true)
+    (hrest : checkAllPivots (q :: rest) ts = true) :
+    checkAllPivots (p :: q :: rest) (t :: ts) = true := by
+  dsimp only [checkAllPivots]
+  rw [ht, hm, hrest]
+  rfl
+
 theorem checkAllPivots_sound : ∀ (pts : List Point) (trees : List SlopeTree),
     checkLexSorted pts = true →
     checkAllPivots pts trees = true →
@@ -464,6 +504,15 @@ theorem checkAllPivots_sound : ∀ (pts : List Point) (trees : List SlopeTree),
 /-- Top-level executable certificate checker (`O(m^2 log m)` integer cross products). -/
 def checkNoThreeInLine (n : Nat) (pts : List Point) (trees : List SlopeTree) : Bool :=
   checkInGrid n pts && checkLexSorted pts && checkAllPivots pts trees
+
+theorem checkNoThreeInLine_intro {n : Nat} {pts : List Point} {trees : List SlopeTree}
+    (hgrid : checkInGrid n pts = true)
+    (hlex : checkLexSorted pts = true)
+    (hall : checkAllPivots pts trees = true) :
+    checkNoThreeInLine n pts trees = true := by
+  dsimp only [checkNoThreeInLine]
+  rw [hgrid, hlex, hall]
+  rfl
 
 /-- **Flagship Soundness Theorem:**
 Any certificate accepted by `checkNoThreeInLine` yields a mathematically valid
