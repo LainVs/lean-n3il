@@ -112,3 +112,39 @@ Established by the kernel : exists_noThreeInLine_4_8 (n = 4; a machinery test, n
 Candidate, verified twice in Python but NOT yet in the kernel : n = 32, 36, 40 rot4 configurations
 Open targets from the live primary source                    : n = 75, n = 77, n >= 79
 ================================================================================
+
+
+--------------------------------------------------------------------------------
+6. Experiment C1 (author's Metropolis schedule) - complete 20-run record
+--------------------------------------------------------------------------------
+Her budget: n=36 10 restarts x S=100,000 steps, total wall 120 s; n=40 10 x 200,000, 180 s.
+Implemented literally in python/n3il_sa.py: one proposal per step (never a full neighbourhood
+scan), 85% conflict-oriented orbit selection, 15% flip preference when legal, Metropolis
+acceptance on E_orb = E/4, geometric cooling 1.5 -> 0.08.
+
+  n=36  best E_orb per run: 8, 10, 11, 12, 11, 10, 10, 9, 10, 10      (no run reached 0)
+  n=40  best E_orb per run: 14, 12, 10, 13, 15, 14, 14, 10, 14, 14    (no run reached 0)
+
+Measured throughput: 144 - 238 steps/s. Consequence, stated as arithmetic rather than judgment:
+a single 100,000-step run needs 420 - 694 s, so each run consumed 2,000 - 3,650 steps, i.e.
+**2% (n=36) and 1.5% (n=40) of the intended budget**. The schedule was therefore never actually
+tested at its designed scale; these numbers bound the Python prototype's speed, not the method.
+
+Profiling confirms where the time goes (400 proposal/apply/undo cycles, n=36):
+  _lines_through  2.92 s cumulative   <- the O(n) geometry her design requires
+  _add / _del     2.73 / 2.61 s
+  _conflict_orbits 1.41 s             (~20% of a step)
+  line_key      785,400 calls for 400 trials (~2,000 per trial)
+So the dominant cost is the 8-points x O(n) incremental update that the move definition itself
+demands, not an accidental inefficiency. Making _conflict_orbits incremental would recover at
+most ~20%.
+
+Bug found and fixed before this data was trusted: the incremental energy treated a line created
+by the very pair being added as holding 1 point instead of 2, so it reported E = 0 where the true
+value was 4 / 8 / 48. Caught by the self-test that compares incremental energy against full
+recomputation. After the fix: exact agreement at n = 8, 12, 20, and 360 apply/undo stress cases
+with zero drift and zero degree violations. Any C1 number produced before that fix was meaningless.
+
+Experiment B (lazy-clause CEGAR CaDiCaL, her 实验 B) for comparison:
+  n=36 SAT at 281.0 s, 286 CEGAR rounds, 12,536 clauses added on top of 1,321,894 short-line clauses
+  n=40 exceeded the 300 s cap after 405 rounds and 20,596 added clauses (UNKNOWN, not UNSAT)
