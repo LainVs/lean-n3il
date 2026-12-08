@@ -380,7 +380,7 @@ theorem checkLexSorted_mem_lt : ∀ (p : Point) (ps : List Point),
 theorem checkLexSorted_distinct : ∀ pts : List Point,
     checkLexSorted pts = true → PairwiseDistinct pts
   | [], _ => trivial
-  | [_], _ => ⟨fun _ h => nomatch h, trivial⟩
+  | [_], _ => ⟨(fun _ h => nomatch h), trivial⟩
   | p :: q :: rest, h => by
     have hlt := checkLexSorted_mem_lt p (q :: rest) h
     dsimp only [checkLexSorted] at h
@@ -562,3 +562,24 @@ theorem exists_noThreeInLine_4_8 :
   ⟨witness4_pts, rfl, checkNoThreeInLine_sound witness4_check⟩
 
 end NoThreeInLineCert
+
+#print axioms NoThreeInLineCert.lexLt_trans
+#print axioms NoThreeInLineCert.lexLt_ne
+#print axioms NoThreeInLineCert.crossPos_trans
+#print axioms NoThreeInLineCert.not_collinear_of_crossPos
+#print axioms NoThreeInLineCert.collinear_swap_23
+#print axioms NoThreeInLineCert.collinear_swap_12
+#print axioms NoThreeInLineCert.memSlopeTree_sound
+#print axioms NoThreeInLineCert.checkSlopeTree_bounds
+#print axioms NoThreeInLineCert.checkSlopeTree_noCollinear
+#print axioms NoThreeInLineCert.checkInGrid_sound
+#print axioms NoThreeInLineCert.checkLexSorted_mem_lt
+#print axioms NoThreeInLineCert.checkLexSorted_distinct
+#print axioms NoThreeInLineCert.checkMemList_sound
+#print axioms NoThreeInLineCert.noThreeCollinear_of_list
+#print axioms NoThreeInLineCert.checkAllPivots_cons
+#print axioms NoThreeInLineCert.checkAllPivots_sound
+#print axioms NoThreeInLineCert.checkNoThreeInLine_intro
+#print axioms NoThreeInLineCert.checkNoThreeInLine_sound
+#print axioms NoThreeInLineCert.witness4_check
+#print axioms NoThreeInLineCert.exists_noThreeInLine_4_8
